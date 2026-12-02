@@ -1,10 +1,13 @@
 # Ice Factory Management System
 
-The Next.js App Router application is in `frontend/next`. Backend dependencies
-are isolated in `backend/package.json`. No standalone React/Vite application
-or backend implementation source was present, so neither has been fabricated.
+Ice Factory Management System built with Next.js, Node.js, Express and MongoDB.
 
-## Run the frontend
+## Project Structure
+
+- `frontend/next` – Next.js App Router application.
+- `backend` – Backend dependency configuration and planned server structure.
+
+## Run the Frontend
 
 ```powershell
 cd frontend/next
@@ -12,17 +15,41 @@ npm install
 npm run dev
 ```
 
-The development server is available at `http://localhost:3000`. To create and
-run a production build, use `npm run build` and `npm start` from
-`frontend/next`.
+Open the application at:
 
-## Backend status
+`http://localhost:3000`
 
-The backend directory currently contains empty structure folders plus its
-dependency manifest and lockfile. There is no Express server,
-route/controller/model source, or MongoDB connection configuration to run or
-validate. Install backend dependencies with `cd backend; npm install` when
-backend implementation is added.
+### Production Build
 
-The current UI uses in-memory demo data; it is not connected to a backend API.
-There is no standalone React/Vite application.
+```powershell
+npm run build
+npm start
+```
+
+## Backend Status
+
+The backend directory currently contains its dependency manifest, lockfile and structure folders.
+
+The Express server, API routes, controllers and MongoDB connection are not implemented yet.
+
+## Current Features
+
+- Next.js frontend
+- Admin Dashboard UI
+- Staff Dashboard UI
+- Login UI
+- Production demo data using in-memory state
+
+## Technology Stack
+
+- Next.js
+- React
+- JavaScript
+- Tailwind CSS
+- Node.js
+- Express.js (planned)
+- MongoDB (planned)
+
+## Project Status
+
+Frontend UI development is in progress. Backend integration is pending.
