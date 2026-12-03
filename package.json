@@ -1,0 +1,11 @@
+{
+  "name": "ice-factory-management",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "concurrently -n FRONTEND,BACKEND -c blue,green \"npm run dev --prefix frontend/next\" \"npm start --prefix backend\""
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  }
+}

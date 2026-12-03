@@ -1,6 +1,9 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import AuthPanel from './AuthPanel';
+import CustomerDashboard from './CustomerDashboard';
+import { apiRequest } from '../lib/api';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import {
   Activity, AlertTriangle, ArrowDownRight, ArrowRight, ArrowUpRight, Bell, Box, Boxes,
@@ -62,13 +65,48 @@ function Field({label,children}) {return <label className="grid gap-1.5 text-sm 
 const inputClass='w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-sky-500 focus:ring-2 focus:ring-sky-100';
 
 export default function FactoryApp(){
-  const [user,setUser]=useState(null); const [email,setEmail]=useState('admin@icefactory.com'); const [password,setPassword]=useState('admin123'); const [loginError,setLoginError]=useState('');
+  const [user,setUser]=useState(null); const [authReady,setAuthReady]=useState(false); const [authError,setAuthError]=useState('');
   const [tab,setTab]=useState('dashboard'); const [mobileOpen,setMobileOpen]=useState(false); const [query,setQuery]=useState(''); const [modal,setModal]=useState('');
   const [production,setProduction]=useState(initialProduction); const [cycles,setCycles]=useState(initialCycles); const [inventory,setInventory]=useState(initialInventory); const [orders,setOrders]=useState(initialOrders); const [toast,setToast]=useState('');
   const [prodForm,setProdForm]=useState({size:'50 kg block',quantity:'',weight:'',notes:''}); const [orderForm,setOrderForm]=useState({customer:'',size:'50 kg block',quantity:'',delivery:''}); const [cycleForm,setCycleForm]=useState({size:'50 kg block',quantity:'',tank:'Tank 03',due:''});
   const notify=(message)=>{setToast(message);setTimeout(()=>setToast(''),2800)};
-  const submitLogin=(e)=>{e.preventDefault();if((email==='admin@icefactory.com'&&password==='admin123')||(email==='staff@icefactory.com'&&password==='staff123')){setUser({role:email.startsWith('admin')?'admin':'staff',name:email.startsWith('admin')?'Ananya Sharma':'Ramesh Kumar',email});setTab('dashboard');setLoginError('')}else setLoginError('Check your email and password, or use a demo account.')};
-  const doLogout=()=>{setUser(null);setPassword('admin123');setLoginError('')};
+  useEffect(()=>{
+    let active=true;
+    apiRequest('/auth/me')
+      .then(({user:authenticatedUser})=>{if(active)setUser(authenticatedUser)})
+      .catch(error=>{
+        if(!active)return;
+        if(error.status===401&&error.message!=='Authentication required.')setAuthError(error.message);
+        else if(error.status!==401)setAuthError('Could not verify your session. Check the backend connection and try again.');
+      })
+      .finally(()=>{if(active)setAuthReady(true)});
+    return ()=>{
+      active=false;
+    };
+  },[]);
+  useEffect(()=>{
+    if(!user)return undefined;
+    let active=true;
+    const checkSession=async()=>{
+      try{
+        await apiRequest('/auth/me');
+      }catch(error){
+        if(active&&error.status===401){
+          setUser(null);
+          setAuthError(error.message==='Authentication required.'?'':error.message);
+        }
+      }
+    };
+    const interval=window.setInterval(checkSession,60000);
+    window.addEventListener('focus',checkSession);
+    return ()=>{
+      active=false;
+      window.clearInterval(interval);
+      window.removeEventListener('focus',checkSession);
+    };
+  },[user]);
+  const handleAuthenticated=(authenticatedUser,mode)=>{setUser(authenticatedUser);setAuthError('');notify(mode==='signup'?'Account created successfully.':'Welcome back.')};
+  const doLogout=async()=>{try{await apiRequest('/auth/logout',{method:'POST'});setUser(null);setAuthError('')}catch(error){notify(error.message||'Unable to sign out. Please try again.')}};
   const filteredOrders=useMemo(()=>orders.filter(o=>[o.id,o.customer,o.size,o.status].join(' ').toLowerCase().includes(query.toLowerCase())),[orders,query]);
   const addProduction=(e)=>{e.preventDefault();const q=Number(prodForm.quantity);if(q<1)return;setProduction([{id:`PR-${2410+production.length}`,date:'Today, just now',size:prodForm.size,quantity:q,weight:Number(prodForm.weight)||q*50,operator:user.name,status:'Completed'},...production]);setInventory(inventory.map(item=>item.size===prodForm.size?{...item,stock:item.stock+q}:item));setProdForm({...prodForm,quantity:'',weight:'',notes:''});setModal('');notify('Production recorded and inventory updated.')};
   const addOrder=(e)=>{e.preventDefault();if(!orderForm.customer.trim()||Number(orderForm.quantity)<1)return;setOrders([{id:`ORD-${2085+orders.length}`,customer:orderForm.customer,size:orderForm.size,quantity:Number(orderForm.quantity),delivery:orderForm.delivery||'Date to be confirmed',status:'Confirmed'},...orders]);setOrderForm({customer:'',size:'50 kg block',quantity:'',delivery:''});setModal('');notify('Order created successfully.')};
@@ -76,10 +114,10 @@ export default function FactoryApp(){
   const completeCycle=(id)=>{setCycles(cycles.map(c=>c.id===id?{...c,status:'Completed'}:c));notify('Cycle marked as completed.')};
   const dispatchOrder=(order)=>{setOrders(orders.map(o=>o.id===order.id?{...o,status:'Delivered'}:o));setInventory(inventory.map(i=>i.size===order.size?{...i,stock:Math.max(0,i.stock-order.quantity)}:i));notify(`${order.id} dispatched. Inventory updated.`)};
 
-  if(!user) return <main className="grid min-h-screen lg:grid-cols-[1.05fr_.95fr]">
-    <section className="relative hidden overflow-hidden bg-[#002B57] px-14 py-12 text-white lg:flex lg:flex-col lg:justify-between"><div className="absolute -right-24 -top-28 h-96 w-96 rounded-full border border-white/10"/><div className="absolute -right-6 -top-10 h-64 w-64 rounded-full border border-white/10"/><div className="relative flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-xl bg-white/10"><Snowflake size={25}/></span><div><div className="font-bold tracking-tight">Frostline</div><div className="text-xs text-sky-200">FACTORY OPERATIONS</div></div></div><div className="relative max-w-xl"><div className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs text-sky-100"><span className="h-2 w-2 rounded-full bg-emerald-400"/> Built for the pace of production</div><h1 className="text-5xl font-semibold leading-[1.13] tracking-tight">A clearer view of your ice business.</h1><p className="mt-5 max-w-lg text-base leading-7 text-sky-100/75">Production, cold storage, orders, and dispatch — connected in one calm, reliable workspace.</p><div className="mt-12 grid max-w-lg grid-cols-3 gap-5 border-t border-white/15 pt-7"><div><p className="text-2xl font-semibold">24/7</p><p className="mt-1 text-xs text-sky-100/65">Plant visibility</p></div><div><p className="text-2xl font-semibold">Live</p><p className="mt-1 text-xs text-sky-100/65">Stock tracking</p></div><div><p className="text-2xl font-semibold">One</p><p className="mt-1 text-xs text-sky-100/65">Connected workflow</p></div></div></div><p className="relative text-xs text-sky-100/50">© 2026 Frostline Factory Systems</p></section>
-    <section className="flex min-h-screen items-center justify-center px-5 py-12"><div className="w-full max-w-md"><div className="mb-10 flex items-center gap-3 lg:hidden"><span className="grid h-11 w-11 place-items-center rounded-xl bg-[#002B57] text-white"><Snowflake size={24}/></span><div><div className="font-bold text-[#002B57]">Frostline</div><div className="text-xs text-slate-500">FACTORY OPERATIONS</div></div></div><p className="text-sm font-semibold text-sky-700">WELCOME BACK</p><h2 className="mt-2 text-3xl font-semibold tracking-tight text-slate-900">Sign in to your workspace</h2><p className="mt-2 text-sm text-slate-500">Use your factory account to continue.</p><form onSubmit={submitLogin} className="mt-8 grid gap-5"><Field label="Email address"><input className={inputClass} type="email" value={email} onChange={e=>setEmail(e.target.value)} required autoComplete="email"/></Field><Field label="Password"><input className={inputClass} type="password" value={password} onChange={e=>setPassword(e.target.value)} required autoComplete="current-password"/></Field>{loginError&&<p role="alert" className="text-sm text-red-600">{loginError}</p>}<button className="mt-1 flex items-center justify-center gap-2 rounded-lg bg-[#002B57] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#073b70]">Sign in <ArrowRight size={16}/></button></form><div className="mt-8 rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Demo accounts</p><div className="mt-3 grid grid-cols-2 gap-2"><button onClick={()=>{setEmail('admin@icefactory.com');setPassword('admin123')}} className="rounded-lg border border-slate-200 px-3 py-2.5 text-left text-xs hover:bg-slate-50"><b className="block text-slate-800">Administrator</b><span className="text-slate-500">admin@icefactory.com</span></button><button onClick={()=>{setEmail('staff@icefactory.com');setPassword('staff123')}} className="rounded-lg border border-slate-200 px-3 py-2.5 text-left text-xs hover:bg-slate-50"><b className="block text-slate-800">Staff operator</b><span className="text-slate-500">staff@icefactory.com</span></button></div><p className="mt-2 text-[11px] text-slate-400">Password: admin123 or staff123</p></div></div></section>
-  </main>;
+  if(!authReady) return <main className="grid min-h-screen place-items-center text-slate-600">Checking your session...</main>;
+  if(!user) return <AuthPanel onAuthenticated={handleAuthenticated} initialError={authError} />;
+  if(user.role==='customer') return <CustomerDashboard user={user} onLogout={doLogout} onUserUpdated={setUser} />;
+  if(!['admin','staff'].includes(user.role)) return <main className="grid min-h-screen place-items-center text-slate-600">This account does not have dashboard access.</main>;
 
   const nav= NAV[user.role]; const pageLabel=nav.find(n=>n[1]===tab)?.[0]||'Dashboard';
   const PageTitle=({title,description,action})=><div className="mb-6 flex flex-wrap items-end justify-between gap-3"><div><h1 className="text-2xl font-semibold tracking-tight text-slate-900">{title}</h1><p className="mt-1 text-sm text-slate-500">{description}</p></div>{action}</div>;
